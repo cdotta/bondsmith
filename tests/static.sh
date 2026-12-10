@@ -85,7 +85,7 @@ if command -v jq >/dev/null 2>&1; then
   mkdir -p "$W/h/orchestrator" "$W/bin"
   cp "$T/watch" "$W/h/orchestrator/watch"
   awk '{print} /^## Live/ {print_rows=1} /^## Finished/ {done_rows=1}
-    print_rows && /^\|---/ {print "| t-1 | h | /x | s | running | 0 | worker | wait | 2026 | |"; print "| t-2 | h | /x | s | needs-user | 0 | user | answer | 2026 | |"; print_rows=0}
+    print_rows && /^\|---/ {print "| t-1 | h | /x | s | running | 0 | worker | wait | 2026 | |"; print "| t-2 | h | /x | s | needs-user | 0 | user | answer a\\nb | 2026 | |"; print_rows=0}
     done_rows && /^\|---/ {print "| t-9 | h | /x | s | closed | 0 | worker | - | 2026 | |"; done_rows=0}' "$T/board.md" > "$W/h/orchestrator/board.md"
   printf '#!/bin/sh\ncat "%s/agents.json"\n' "$W" > "$W/bin/claude"; chmod +x "$W/bin/claude"
   watch_for() { # watch_for <agents json>: prints what watch printed within 2 seconds
@@ -105,7 +105,10 @@ if command -v jq >/dev/null 2>&1; then
   PATH="$W/bin:$PATH" sh "$W/h/orchestrator/view" 0 > "$W/out"
   has "$W/out" '  t-1  session working | running, round 0, waiting on worker'
   has "$W/out" '! t-2  session blocked (permission) | needs-user, round 0, waiting on user'
-  has "$W/out" '    next:   answer'
+  has "$W/out" '    next:   answer a\nb'
+  # An interval that is not a number stops at once; sleep would fail and the loop spin.
+  PATH="$W/bin:$PATH" sh "$W/h/orchestrator/view" x >/dev/null 2>&1 & p=$!
+  sleep 1; ! kill "$p" 2>/dev/null || fail "view kept running with an interval that is not a number"
   grep -qE '^    worker: [0-9-]+ [0-9:]+ push the branch$' "$W/out" || fail "view lacks the report's last Next line: $(cat "$W/out")"
   lacks "$W/out" 't-9'
   echo '[{"name":"t-1","state":"blocked"}]' > "$W/agents.json"

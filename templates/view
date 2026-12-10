@@ -1,11 +1,13 @@
 #!/bin/sh
 # Shows each Live task on the board with its worker session's state now and
 # the last Next line of its report, and redraws. `!` marks a task that waits
-# on the user or whose session is blocked. Reads only. Written by
+# on the user or whose session is blocked. Reads only. Cells are printed with
+# printf, since sh's echo on macOS expands a backslash in them. Written by
 # /bondsmith:setup; run it in a terminal of its own, beside the orchestrator.
 # Usage: sh orchestrator/view [seconds]   (default 5; 0 prints once and exits)
 cd "$(dirname "$0")/.." || exit 1
 every=${1:-5}
+case $every in *[!0-9]*) echo "usage: sh orchestrator/view [seconds]" >&2; exit 2 ;; esac
 
 # Live rows, one per line: task|state|round|waiting on|next|notes
 live() {
@@ -39,11 +41,11 @@ draw() {
     mark=' '
     if [ "$waiting" = user ] || [ "${s%% *}" = blocked ]; then mark='!'; fi
     echo
-    echo "$mark $task  session $s | $state, round $round, waiting on ${waiting:--}"
-    echo "    next:   $next"
+    printf '%s\n' "$mark $task  session $s | $state, round $round, waiting on ${waiting:--}"
+    printf '%s\n' "    next:   $next"
     r="orchestrator/tasks/$task/report.md"
-    [ -f "$r" ] && echo "    worker: $(date -r "$r" '+%m-%d %H:%M') $(grep '^Next:' "$r" | tail -n1 | sed 's/^Next: *//')"
-    [ -n "$notes" ] && echo "    notes:  $notes"
+    [ -f "$r" ] && printf '%s\n' "    worker: $(date -r "$r" '+%m-%d %H:%M') $(grep '^Next:' "$r" | tail -n1 | sed 's/^Next: *//')"
+    [ -n "$notes" ] && printf '%s\n' "    notes:  $notes"
   done
 }
 
