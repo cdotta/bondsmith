@@ -16,7 +16,7 @@ Goals:
 
 Left out, on purpose:
 
-- No daemon, server, database or UI. Skills, one agent definition and Markdown templates only.
+- No daemon, server, database or UI. Skills, one agent definition and Markdown templates only. The nearest thing to a UI is `orchestrator/view`, a script the user runs in a terminal of their own: it redraws the Live rows of the board with each session's state from `claude agents --json` and the last `Next:` line of each `report.md`, and writes nothing.
 - No merging, deploying or closing tickets. The user merges.
 - No workers on other machines, and no two orchestrators on one board.
 - No ticket-system integration. A catalogue row can tell a worker what to do with a ticket.
@@ -42,6 +42,7 @@ Created by the setup skill (section 9). All Markdown, because every reader is a 
     ├── board.md                  # orchestrator-only: one line per task
     ├── start                     # setup writes: launches the orchestrator
     ├── watch                     # setup writes: wakes it when a worker is blocked
+    ├── view                      # setup writes: the user runs it to watch live tasks
     └── tasks/<task-id>/
         ├── brief.md              # orchestrator writes at spawn
         ├── report.md             # worker overwrites on every state change
@@ -299,7 +300,7 @@ bondsmith/
 │   ├── check/SKILL.md          # runs one check round by hand: /bondsmith:check <task-id>
 │   └── status/SKILL.md         # read-only: board, live session states, report ages
 ├── agents/checker.md           # section 7; no Edit or Write tools
-├── templates/{config,board,brief}.md, templates/start, templates/watch
+├── templates/{config,board,brief}.md, templates/start, templates/watch, templates/view
 ├── tests/                      # shell tests; all but static.sh drive real sessions
 ├── docs/spec.md
 ├── README.md
@@ -312,7 +313,7 @@ Setup rules:
 - Ask nothing. If the home `CLAUDE.md` lists repos with their paths, fill the Repos table from it and say which rows were filled; the user edits `config.md` afterwards anyway. A filled row's `base` is the clone's `origin/HEAD` (for example `origin/main`), or `HEAD` when it has none.
 - Append the pointer block once; skip if present.
 - For a Repos row with path `.`, add its `worktree dir` to the home `.gitignore`.
-- Write `orchestrator/start` (section 8) and `orchestrator/watch` (section 10) on every run; they are the only files setup overwrites. Config edits need no setup run: the script reads `config.md` when it starts.
+- Write `orchestrator/start` (section 8), `orchestrator/watch` (section 10) and `orchestrator/view` on every run; they are the only files setup overwrites. Config edits need no setup run: the script reads `config.md` when it starts.
 - `format: 1` at the top of `config.md` and `board.md`. A skill that needs a newer format says what to change and stops.
 
 Users install it from the repo's own marketplace (`/plugin install bondsmith --marketplace cdotta/bondsmith`); a clone loads with `claude --plugin-dir <clone>`. An installed plugin's `${CLAUDE_PLUGIN_ROOT}` is a versioned cache directory, so setup leaves the start script's plugin path empty for it.

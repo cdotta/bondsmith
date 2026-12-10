@@ -34,6 +34,7 @@ assert_files() {
   [ -f "$o/start" ] || fail "orchestrator/start missing"
   sh -n "$o/start" || fail "orchestrator/start is not valid sh"
   cmp -s "$o/watch" "$ROOT/templates/watch" || fail "orchestrator/watch is not templates/watch"
+  cmp -s "$o/view" "$ROOT/templates/view" || fail "orchestrator/view is not templates/view"
   has "$o/start" "plugin_dir='$ROOT'"
   run_start "$T" "$D/args" hello 2> "$D/warn" || fail "orchestrator/start failed"
   arg_has "$D/args" "Bash(sh $T/orchestrator/watch)" || fail "no allow rule for the watch"

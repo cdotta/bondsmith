@@ -1,0 +1,63 @@
+#!/bin/sh
+# Shows each Live task on the board with its worker session's state now and
+# the last Next line of its report, and redraws. `!` marks a task that waits
+# on the user or whose session is blocked. Reads only. Written by
+# /bondsmith:setup; run it in a terminal of its own, beside the orchestrator.
+# Usage: sh orchestrator/view [seconds]   (default 5; 0 prints once and exits)
+cd "$(dirname "$0")/.." || exit 1
+every=${1:-5}
+
+# Live rows, one per line: task|state|round|waiting on|next|notes
+live() {
+  awk -F '|' '
+    /^## / { live = ($0 == "## Live"); n = 0; next }
+    !live || !/^\|/ || /^\|[ :|-]*$/ { next }
+    { for (i = 2; i < NF; i++) { c = $i; gsub(/^ +| +$/, "", c); v[i] = c } }
+    !n { for (i in v) col[v[i]] = i; n = 1; next }
+    { print v[col["task"]] "|" v[col["state"]] "|" v[col["round"]] "|" v[col["waiting on"]] "|" v[col["next"]] "|" v[col["notes"]] }
+  ' orchestrator/board.md
+}
+
+draw() {
+  if command -v jq >/dev/null 2>&1; then
+    agents=$(command claude agents --json 2>/dev/null |
+      jq -r '.[] | [.name, (.state // .status // "?"), (.waitingFor // "")] | @tsv' 2>/dev/null)
+  else
+    agents=
+  fi
+  echo "bondsmith  $(date '+%H:%M:%S')"
+  rows=$(live)
+  [ -z "$rows" ] && { echo; echo "no live tasks"; return; }
+  printf '%s\n' "$rows" | while IFS='|' read -r task state round waiting next notes; do
+    if command -v jq >/dev/null 2>&1; then
+      s=$(printf '%s\n' "$agents" | awk -F '\t' -v n="$task" '
+        $1 == n { print $2 ($3 == "" ? "" : " (" $3 ")"); f = 1; exit }
+        END { if (!f) print "none" }')
+    else
+      s="unknown (jq is missing)"
+    fi
+    mark=' '
+    if [ "$waiting" = user ] || [ "${s%% *}" = blocked ]; then mark='!'; fi
+    echo
+    echo "$mark $task  session $s | $state, round $round, waiting on ${waiting:--}"
+    echo "    next:   $next"
+    r="orchestrator/tasks/$task/report.md"
+    [ -f "$r" ] && echo "    worker: $(date -r "$r" '+%m-%d %H:%M') $(grep '^Next:' "$r" | tail -n1 | sed 's/^Next: *//')"
+    [ -n "$notes" ] && echo "    notes:  $notes"
+  done
+}
+
+# One line per fact: cut at the terminal width, so a long cell cannot wrap.
+# The width comes from /dev/tty: in a pipe, tput and stty see no terminal.
+fit() {
+  w=$( (stty size < /dev/tty) 2>/dev/null | awk '{ print $2 }')
+  cut -c1-"${w:-80}"
+}
+
+[ "$every" = 0 ] && { draw | fit; exit 0; }
+while :; do
+  out=$(draw | fit)
+  clear
+  printf '%s\n' "$out"
+  sleep "$every"
+done

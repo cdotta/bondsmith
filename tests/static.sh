@@ -17,7 +17,7 @@ FILES=(
   .claude-plugin/plugin.json .claude-plugin/marketplace.json .gitignore README.md LICENSE
   skills/setup/SKILL.md skills/check/SKILL.md skills/orchestrate/SKILL.md skills/status/SKILL.md
   agents/checker.md
-  templates/config.md templates/board.md templates/brief.md templates/start templates/watch
+  templates/config.md templates/board.md templates/brief.md templates/start templates/watch templates/view
   tests/lib.sh tests/static.sh tests/setup.sh tests/check.sh tests/e2e.sh
 )
 [ $# -gt 0 ] && FILES=("$@")
@@ -76,6 +76,7 @@ for h in '## Fresh worker' 'command claude stop <its short id>' 'with the same `
 has "$T/brief.md" 'the branch, the head commit, what is'
 sh -n "$T/start" || fail "templates/start is not valid sh"
 sh -n "$T/watch" || fail "templates/watch is not valid sh"
+sh -n "$T/view" || fail "templates/view is not valid sh"
 
 # watch: fires for a blocked worker the board shows waiting on worker, and
 # ignores one waiting on the user or finished.
@@ -95,9 +96,38 @@ if command -v jq >/dev/null 2>&1; then
   [ "$(watch_for '[{"name":"t-2","state":"blocked"},{"name":"t-1","state":"blocked"}]')" = "t-1 blocked" ] || fail "watch did not report blocked t-1"
   [ -z "$(watch_for '[{"name":"t-2","state":"blocked"},{"name":"t-9","state":"blocked"},{"name":"t-1","state":"working"}]')" ] \
     || fail "watch fired for a task not waiting on its worker"
+  # view: one block per Live task with the session's state now and the report's
+  # last Next line; `!` on a task that waits on the user or is blocked.
+  cp "$T/view" "$W/h/orchestrator/view"
+  mkdir -p "$W/h/orchestrator/tasks/t-1"
+  printf '%s\n' 'State: working' 'Next: old' 'Next: push the branch' > "$W/h/orchestrator/tasks/t-1/report.md"
+  echo '[{"name":"t-1","state":"working"},{"name":"t-2","state":"blocked","waitingFor":"permission"}]' > "$W/agents.json"
+  PATH="$W/bin:$PATH" sh "$W/h/orchestrator/view" 0 > "$W/out"
+  has "$W/out" '  t-1  session working | running, round 0, waiting on worker'
+  has "$W/out" '! t-2  session blocked (permission) | needs-user, round 0, waiting on user'
+  has "$W/out" '    next:   answer'
+  grep -qE '^    worker: [0-9-]+ [0-9:]+ push the branch$' "$W/out" || fail "view lacks the report's last Next line: $(cat "$W/out")"
+  lacks "$W/out" 't-9'
+  echo '[{"name":"t-1","state":"blocked"}]' > "$W/agents.json"
+  PATH="$W/bin:$PATH" sh "$W/h/orchestrator/view" 0 > "$W/out"
+  has "$W/out" '! t-1  session blocked | running'
+  has "$W/out" '! t-2  session none | needs-user'
+  # A line is cut at the terminal's width, not at 80, also when it is wider.
+  if command -v script >/dev/null 2>&1 && script -q /dev/null true </dev/null >/dev/null 2>&1; then
+    awk -v long="$(printf 'x%.0s' $(seq 1 200))" '{ sub(/\| wait \|/, "| " long " |"); print }' \
+      "$W/h/orchestrator/board.md" > "$W/b" && mv "$W/b" "$W/h/orchestrator/board.md"
+    PATH="$W/bin:$PATH" script -q /dev/null sh -c "stty cols 130; sh '$W/h/orchestrator/view' 0" </dev/null | tr -d '\r' > "$W/out"
+    [ "$(awk '{ if (length($0) > m) m = length($0) } END { print m }' "$W/out")" = 130 ] \
+      || fail "view did not cut a long line at the terminal width of 130"
+  else
+    echo "SKIP: view width (no BSD script)"
+  fi
+  cp "$T/board.md" "$W/h/orchestrator/board.md"
+  PATH="$W/bin:$PATH" sh "$W/h/orchestrator/view" 0 > "$W/out"
+  has "$W/out" 'no live tasks'
   rm -rf "$W"
 else
-  echo "SKIP: watch behaviour (no jq)"
+  echo "SKIP: watch and view behaviour (no jq)"
 fi
 
 echo "PASS: static"
