@@ -15,7 +15,7 @@ fi
 
 FILES=(
   .claude-plugin/plugin.json .claude-plugin/marketplace.json .gitignore README.md LICENSE
-  skills/setup/SKILL.md skills/check/SKILL.md skills/orchestrate/SKILL.md skills/status/SKILL.md
+  skills/setup/SKILL.md skills/check/SKILL.md skills/orchestrate/SKILL.md skills/status/SKILL.md skills/handoff/SKILL.md
   agents/checker.md
   templates/config.md templates/board.md templates/brief.md templates/start templates/watch
   tests/lib.sh tests/static.sh tests/setup.sh tests/check.sh tests/e2e.sh
@@ -74,6 +74,20 @@ for h in '## Fresh worker' 'command claude stop <its short id>' 'with the same `
 [ "$(count "$O" 'start a fresh worker (see "Fresh worker"). Do not message the old session.')" = 2 ] \
   || fail "orchestrate: changes after validation and go-on after the round limit must both start a fresh worker"
 has "$T/brief.md" 'the branch, the head commit, what is'
+# handoff: write touches one file only, resume touches none, and the file's sections come in a fixed order.
+HO="$ROOT/skills/handoff/SKILL.md"
+for h in 'name: handoff' 'If the mode is neither `write` nor `resume`' \
+  'The **newest** is the one with the latest date in its name; among files with the same date, the one modified last.' \
+  'use the first of `resume-<YYYY-MM-DD>-2.md`, `-3.md`, and so on that does not' \
+  'Write mode writes one file, the new hand-over file, and nothing else. It saves, updates and deletes no memory, and leaves `orchestrator/board.md`' \
+  'Resume mode is read-only: it writes no file, no board and no memory' \
+  'Do "Check first", then make your first reply these three parts, in this order: (1) what changed since this file was written, (2) the user'"'"'s to-do list, (3) what is blocked by the user.' \
+  'If it lists nothing, say there is no hand-over file'; do has "$HO" "$h"; done
+awk '/^   ## Standing rules$/ {a=NR} /^   ## Check first$/ {b=NR} /^   ## State per ticket$/ {c=NR} /^   ## The user'"'"'s to-do list$/ {d=NR}
+  /^   ## Blocked by the user$/ {e=NR} /^   ## Waiting on others$/ {f=NR} /^   ## Where things are$/ {g=NR}
+  END {exit !(a && a<b && b<c && c<d && d<e && e<f && f<g)}' "$HO" || fail "handoff: the hand-over file's sections are missing or out of order"
+awk '/^   1\. \*\*What changed since the file was written\*\*/ {a=NR} /^   2\. \*\*The user'"'"'s to-do list:\*\*/ {b=NR} /^   3\. \*\*Blocked by the user:\*\*/ {c=NR}
+  END {exit !(a && a<b && b<c)}' "$HO" || fail "handoff: resume's three reply parts are missing or out of order"
 sh -n "$T/start" || fail "templates/start is not valid sh"
 sh -n "$T/watch" || fail "templates/watch is not valid sh"
 
