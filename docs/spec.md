@@ -297,7 +297,8 @@ bondsmith/
 │   ├── setup/SKILL.md          # creates section 3's files from templates/
 │   ├── orchestrate/SKILL.md    # sections 5, 7 and 8
 │   ├── check/SKILL.md          # runs one check round by hand: /bondsmith:check <task-id>
-│   └── status/SKILL.md         # read-only: board, live session states, report ages
+│   ├── status/SKILL.md         # read-only: board, live session states, report ages
+│   └── handoff/SKILL.md        # write: prompts/resume-<date>.md; resume: read the newest, check, reply
 ├── agents/checker.md           # section 7; no Edit or Write tools
 ├── templates/{config,board,brief}.md, templates/start, templates/watch
 ├── tests/                      # shell tests; all but static.sh drive real sessions
