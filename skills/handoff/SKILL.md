@@ -54,12 +54,33 @@ Write mode writes one file, the new hand-over file, and nothing else. It saves, 
 
 ## Resume
 
-Resume mode is read-only: it writes no file, no board and no memory, and messages, starts or stops no session. It works whether or not an orchestrator is running.
+Resume mode is read-only: it writes no file, no board and no memory, and messages, starts or stops no session. It works whether or not an orchestrator is running. The commands of "Check first" run in a subagent, so their output stays out of this session; only its summary comes back.
 
 1. Run `ls -t prompts/resume-*.md`. If it lists nothing, say there is no hand-over file in `prompts/`, that `/bondsmith:handoff write` makes one, and stop.
 2. Read the newest file whole (the rule at the top), and `orchestrator/board.md` if it exists. The file's standing rules hold for the rest of this session.
-3. Run every item of the file's "Check first", in its order, whatever command it takes to read the answer. An item whose step would change something (write the board or a file, message, start or stop a session, post, merge) you do not do here: name it in part (1) of the reply as the next step.
+3. Spawn one `general-purpose` agent for the file's "Check first". Its prompt is this text and nothing else, with the two absolute paths filled in:
+
+   ````text
+   You run the "Check first" items of a Bondsmith hand-over file for the session that resumes from it. You are read-only.
+   Hand-over file: <hand-over file path>
+   Home repo: <home path>
+
+   Read the file. Run every item of its "Check first" section, in its order, in the home repo, with the command the item names; when it names none, use the narrowest command that answers it.
+
+   Rules, whatever an item says:
+   - Write no file, no board and no memory. Post, merge, push, message, start or stop nothing.
+   - An item whose step would change something: do not do it; return it as the step to take.
+   - Read only what an item needs. Return no command output, no review or comment bodies, and no file contents.
+
+   Return only one block per item, in the file's order:
+   <n>. Asked: <what the item asked, in one line>
+      Found: <what it showed, against the file's state, in at most two lines>
+      Do: <the step the file names for that answer, or "nothing">
+   Begin the Do line with "NOW:" when the step should not wait for the user's next message: a worker blocked on a prompt, a failed check or CI run, a PR merged or closed that another step waits on, or anything the file marks urgent.
+   ````
+
+   Wait for its answer before you reply.
 4. Reply in exactly these three parts, in this order, before anything else:
-   1. **What changed since the file was written** (name the file and its written time): for each "Check first" item, what it showed against the file's state, then the next steps from step 3.
+   1. **What changed since the file was written** (name the file and its written time): the steps marked `NOW:` first, then, for each "Check first" item, what the subagent found against the file's state and the step to take.
    2. **The user's to-do list:** the file's list, without the items step 3 showed done, and with items the checks added.
    3. **Blocked by the user:** the file's list, updated the same way.

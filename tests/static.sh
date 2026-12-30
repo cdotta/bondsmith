@@ -93,6 +93,17 @@ for h in 'name: handoff' 'If the mode is neither `write` nor `resume`' \
   'Resume mode is read-only: it writes no file, no board and no memory' \
   'Do "Check first", then make your first reply these three parts, in this order: (1) what changed since this file was written, (2) the user'"'"'s to-do list, (3) what is blocked by the user.' \
   'If it lists nothing, say there is no hand-over file'; do has "$HO" "$h"; done
+# resume runs "Check first" in a read-only subagent and keeps only its per-item summary.
+for h in 'The commands of "Check first" run in a subagent, so their output stays out of this session; only its summary comes back.' \
+  '3. Spawn one `general-purpose` agent for the file'"'"'s "Check first". Its prompt is this text and nothing else' \
+  '   - Write no file, no board and no memory. Post, merge, push, message, start or stop nothing.' \
+  '   - An item whose step would change something: do not do it; return it as the step to take.' \
+  '   - Read only what an item needs. Return no command output, no review or comment bodies, and no file contents.' \
+  '   <n>. Asked: <what the item asked, in one line>' \
+  '      Found: <what it showed, against the file'"'"'s state, in at most two lines>' \
+  '      Do: <the step the file names for that answer, or "nothing">' \
+  '   Begin the Do line with "NOW:" when the step should not wait for the user'"'"'s next message' \
+  'the steps marked `NOW:` first'; do has "$HO" "$h"; done
 awk '/^   ## Standing rules$/ {a=NR} /^   ## Check first$/ {b=NR} /^   ## State per ticket$/ {c=NR} /^   ## The user'"'"'s to-do list$/ {d=NR}
   /^   ## Blocked by the user$/ {e=NR} /^   ## Waiting on others$/ {f=NR} /^   ## Where things are$/ {g=NR}
   END {exit !(a && a<b && b<c && c<d && d<e && e<f && f<g)}' "$HO" || fail "handoff: the hand-over file's sections are missing or out of order"
