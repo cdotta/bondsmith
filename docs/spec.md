@@ -39,7 +39,8 @@ Created by the setup skill (section 9). All Markdown, because every reader is a 
 ├── CLAUDE.md                     # setup appends the pointer block below
 └── orchestrator/
     ├── config.md                 # user-edited: repos, workers, catalogue
-    ├── board.md                  # orchestrator-only: one line per task
+    ├── board.md                  # orchestrator-only: one line per live task
+    ├── board-archive.md          # orchestrator-only: closed and dropped rows; nothing reads it by default
     ├── start                     # setup writes: launches the orchestrator
     ├── watch                     # setup writes: wakes it when a worker is blocked
     └── tasks/<task-id>/
@@ -111,7 +112,7 @@ First line `format: 1`. One table row per task:
 | updated | Date and time of the last change to this row |
 | notes | A few words on an ordering or dependency with another task, e.g. `merge right after login-fix`; usually empty |
 
-Closed and dropped rows move to a `## Finished` table at the bottom, so the top table is only live work.
+The board holds only live work, so reading it at every start costs the same however many tasks have finished. Closed and dropped rows move to the end of `orchestrator/board-archive.md` (same columns; the orchestrator creates it with a header at the first close). Nothing reads the archive by default: `status`, `check`, `orchestrate` and `handoff` read `board.md` only, and the orchestrator searches the archive for a task id only when the user names a task that is not on the board. A new task id is refused while `orchestrator/tasks/<task-id>/` exists, since a closed task keeps its folder. A board made before the archive has a `## Finished` table under Live; the orchestrator moves its rows to the archive at its next start, once, and deletes the section, so such a board keeps `format: 1`.
 
 ### 3.3 `brief.md`
 
@@ -267,7 +268,7 @@ Rules in the `orchestrate` skill:
 
 Starting a new orchestrator (any time; nothing is handed over from the old one):
 
-1. Read `config.md` and `board.md`.
+1. Read `config.md` and `board.md`; move the rows of an old `## Finished` table to the archive (section 3.2).
 2. `claude agents --json`: match live sessions to board rows by name.
 3. For a row whose session is gone and whose state is `running`: `cd <worktree> && command claude --resume <session id> --bg "<what to do next>"; cd <home>`.
 4. Run the every-turn rules: process reports newer than their rows, flag blocked workers, check `validated` rows for merged PRs.

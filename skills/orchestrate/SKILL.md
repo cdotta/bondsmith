@@ -1,7 +1,7 @@
 ---
 name: orchestrate
 description: Run the Bondsmith orchestrator in the home repo. Starts or resumes from orchestrator/board.md, takes a new task and starts a worker session for it, processes worker reports, runs checks and closes tasks. Usage /bondsmith:orchestrate [new task text].
-allowed-tools: Read(/${CLAUDE_PLUGIN_ROOT}/templates/**)
+allowed-tools: Read(/${CLAUDE_PLUGIN_ROOT}/templates/**), Bash(wc -l orchestrator/board-archive.md)
 ---
 
 # Bondsmith orchestrator
@@ -13,7 +13,7 @@ Run the start routine. Then, if `$ARGUMENTS` is not empty, run "New task" with `
 ## Start routine
 
 1. If `orchestrator/config.md` does not exist, tell the user to run `/bondsmith:setup` and stop. If line 1 of `orchestrator/config.md` or `orchestrator/board.md` is not `format: 1`, name the file, say this plugin reads format 1, and stop.
-2. Read `orchestrator/config.md` and `orchestrator/board.md`. If a board table has no `notes` column, add it as the last column, empty.
+2. Read `orchestrator/config.md` and `orchestrator/board.md`. If a board table has no `notes` column, add it as the last column, empty. If the board still has a `## Finished` section (boards made before the archive), move its rows to the archive as in "Closing" step 2, then delete the section; this happens once.
 3. Each Repos row's `path`, resolved against `<home>`, must be one of this session's working directories, or you cannot start workers there. If one is not, tell the user to relaunch with `sh orchestrator/start`, which adds every Repos path, and stop.
 4. Run `command claude agents --json`. If it lists a session whose `name` is the `orchestrator name` and whose `sessionId` is not `${CLAUDE_SESSION_ID}` (this session), another orchestrator is running: tell the user, and do not write the board until they say to continue.
 5. Match the listed sessions to Live rows by `name`, which is the task id. For each row in state `running` with no session of that name: `cd <worktree> && command claude --resume <session> --bg "Continue the task in <home>/orchestrator/tasks/<task-id>/brief.md."; cd <home>`.
@@ -51,7 +51,7 @@ Run the start routine. Then, if `$ARGUMENTS` is not empty, run "New task" with `
 
 ## New task
 
-1. Task id: the ticket id if the task has one, otherwise a lowercase slug of at most 30 characters. It must match `[A-Za-z0-9._-]+` and must not already be on the board.
+1. Task id: the ticket id if the task has one, otherwise a lowercase slug of at most 30 characters. It must match `[A-Za-z0-9._-]+`, must not already be on the board, and `orchestrator/tasks/<task-id>/` must not exist: a closed task keeps its folder after its row leaves the board.
 2. Repo: the Repos row the task names, otherwise the one whose `owns` fits. If none fits or two do, ask the user. Its path, resolved against `<home>` to an absolute path with no `.` or `..` parts (`<home>` itself for `.`), is `<repo>`; write it exactly so in every `git -C <repo>` command, because the start script's allow rules match that text. The worktree is `<repo>/<worktree dir>/<task-id>`, as an absolute path.
 3. Catalogue: pick every row whose `send when` fits the task.
 4. Read `${CLAUDE_PLUGIN_ROOT}/templates/brief.md` and write `orchestrator/tasks/<task-id>/brief.md` from it:
@@ -102,8 +102,23 @@ A task that goes on past validation or past the check round limit continues in a
 ## Closing
 
 1. A `validated` task is `closed` when `gh pr view` shows it merged, or when the user says so for work without a PR. A task is `dropped` only when the user says so.
-2. Set the state, then move the row from `## Live` to `## Finished`.
+2. Set the state, then move the row from `## Live` to the end of `orchestrator/board-archive.md`, unchanged. If the archive does not exist, write it first with this header and nothing else:
+
+   ```markdown
+   # Board archive
+
+   Closed and dropped rows, moved here from `board.md`. Nothing reads this file by default.
+
+   | task | repo | worktree | session | state | round | waiting on | next | updated | notes |
+   |---|---|---|---|---|---|---|---|---|---|
+   ```
+
+   The archive only grows, so never read it whole: to append, run `wc -l orchestrator/board-archive.md`, Read only its last line (that count as `offset`), and add the rows after that line with Edit.
 3. Ask the user once, for all tasks closed or dropped this turn, whether to stop their sessions (`command claude stop <id>`, with the short `id` that `command claude agents --json` lists for the task's name; `stop` takes neither the name nor the full session id) and remove their worktrees (`git -C <repo> worktree remove <worktree>`). List them by task id. Do neither without a yes.
+
+## The archive
+
+`orchestrator/board-archive.md` holds every closed and dropped row. Only "Closing" and start routine step 2 write it. Search it, with Grep for the task id, only when the user names a task that is not on the board; never read it whole.
 
 ## Failure cases
 

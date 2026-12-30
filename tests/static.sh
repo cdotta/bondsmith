@@ -31,9 +31,9 @@ for h in '## Repos' '## Workers' '## Catalogue' \
   'name | path | owns | base | worktree dir | review steps' \
   'worker model | checker model | permission mode | allowed tools | extra settings | max check rounds | orchestrator name | orchestrator model' \
   'file | send when | validate'; do has "$T/config.md" "$h"; done
-for h in '## Live' '## Finished'; do has "$T/board.md" "$h"; done
-[ "$(count "$T/board.md" 'task | repo | worktree | session | state | round | waiting on | next | updated | notes')" = 2 ] \
-  || fail "templates/board.md needs the board columns under both headings"
+has "$T/board.md" '## Live'; lacks "$T/board.md" '## Finished'
+[ "$(count "$T/board.md" 'task | repo | worktree | session | state | round | waiting on | next | updated | notes')" = 1 ] \
+  || fail "templates/board.md needs the board columns once, under Live"
 for h in '## Goal' '## Done when' '## Read first' '## Checked against' \
   '## Facts and decisions' '## Ask first' '## Worker rules' \
   'You never mark the task complete' 'overwrite report.md first' 'Never merge a PR'; do has "$T/brief.md" "$h"; done
@@ -74,6 +74,16 @@ for h in '## Fresh worker' 'command claude stop <its short id>' 'with the same `
 [ "$(count "$O" 'start a fresh worker (see "Fresh worker"). Do not message the old session.')" = 2 ] \
   || fail "orchestrate: changes after validation and go-on after the round limit must both start a fresh worker"
 has "$T/brief.md" 'the branch, the head commit, what is'
+# Closed rows leave the board for an archive nothing reads by default; an old Finished table moves there once.
+for h in 'move the row from `## Live` to the end of `orchestrator/board-archive.md`, unchanged. If the archive does not exist, write it first with this header and nothing else:' \
+  '   | task | repo | worktree | session | state | round | waiting on | next | updated | notes |' \
+  'The archive only grows, so never read it whole: to append, run `wc -l orchestrator/board-archive.md`, Read only its last line' \
+  'If the board still has a `## Finished` section (boards made before the archive), move its rows to the archive as in "Closing" step 2, then delete the section; this happens once.' \
+  'Search it, with Grep for the task id, only when the user names a task that is not on the board; never read it whole.' \
+  'and `orchestrator/tasks/<task-id>/` must not exist: a closed task keeps its folder after its row leaves the board.' \
+  'Bash(wc -l orchestrator/board-archive.md)'; do has "$O" "$h"; done
+for f in status check handoff; do lacks "$ROOT/skills/$f/SKILL.md" 'board-archive'; done
+lacks "$ROOT/skills/status/SKILL.md" 'Finished'
 # handoff: write touches one file only, resume touches none, and the file's sections come in a fixed order.
 HO="$ROOT/skills/handoff/SKILL.md"
 for h in 'name: handoff' 'If the mode is neither `write` nor `resume`' \
@@ -97,9 +107,10 @@ if command -v jq >/dev/null 2>&1; then
   W="$(mktemp -d)"
   mkdir -p "$W/h/orchestrator" "$W/bin"
   cp "$T/watch" "$W/h/orchestrator/watch"
-  awk '{print} /^## Live/ {print_rows=1} /^## Finished/ {done_rows=1}
-    print_rows && /^\|---/ {print "| t-1 | h | /x | s | running | 0 | worker | wait | 2026 | |"; print "| t-2 | h | /x | s | needs-user | 0 | user | answer | 2026 | |"; print_rows=0}
-    done_rows && /^\|---/ {print "| t-9 | h | /x | s | closed | 0 | worker | - | 2026 | |"; done_rows=0}' "$T/board.md" > "$W/h/orchestrator/board.md"
+  # The Finished table is the shape of a board made before the archive.
+  { awk '{print} /^## Live/ {print_rows=1}
+    print_rows && /^\|---/ {print "| t-1 | h | /x | s | running | 0 | worker | wait | 2026 | |"; print "| t-2 | h | /x | s | needs-user | 0 | user | answer | 2026 | |"; print_rows=0}' "$T/board.md"
+    printf '\n## Finished\n\n| task | waiting on |\n|---|---|\n| t-9 | worker |\n'; } > "$W/h/orchestrator/board.md"
   printf '#!/bin/sh\ncat "%s/agents.json"\n' "$W" > "$W/bin/claude"; chmod +x "$W/bin/claude"
   watch_for() { # watch_for <agents json>: prints what watch printed within 2 seconds
     echo "$1" > "$W/agents.json"
