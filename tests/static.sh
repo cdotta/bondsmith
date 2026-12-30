@@ -31,9 +31,9 @@ for h in '## Repos' '## Workers' '## Catalogue' \
   'name | path | owns | base | worktree dir | review steps' \
   'worker model | checker model | permission mode | allowed tools | extra settings | max check rounds | orchestrator name | orchestrator model' \
   'file | send when | validate'; do has "$T/config.md" "$h"; done
-for h in '## Live' '## Finished'; do has "$T/board.md" "$h"; done
-[ "$(count "$T/board.md" 'task | repo | worktree | session | state | round | waiting on | next | updated | notes')" = 2 ] \
-  || fail "templates/board.md needs the board columns under both headings"
+has "$T/board.md" '## Live'; lacks "$T/board.md" '## Finished'
+[ "$(count "$T/board.md" 'task | repo | worktree | session | state | round | waiting on | next | updated | notes')" = 1 ] \
+  || fail "templates/board.md needs the board columns once, under Live"
 for h in '## Goal' '## Done when' '## Read first' '## Checked against' \
   '## Facts and decisions' '## Ask first' '## Worker rules' \
   'You never mark the task complete' 'overwrite report.md first' 'Never merge a PR'; do has "$T/brief.md" "$h"; done
@@ -74,6 +74,17 @@ for h in '## Fresh worker' 'command claude stop <its short id>' 'with the same `
 [ "$(count "$O" 'start a fresh worker (see "Fresh worker"). Do not message the old session.')" = 2 ] \
   || fail "orchestrate: changes after validation and go-on after the round limit must both start a fresh worker"
 has "$T/brief.md" 'the branch, the head commit, what is'
+# Closed rows leave the board for an archive nothing reads by default; an old Finished table moves there once.
+for h in 'move the row from `## Live` to the end of `orchestrator/board-archive.md`, unchanged. If the archive does not exist, write it first with this header and nothing else:' \
+  '   | task | repo | worktree | session | state | round | waiting on | next | updated | notes |' \
+  'The archive only grows, so never read it whole: to append, run `wc -l orchestrator/board-archive.md`, Read the archive from that line on' \
+  'If the board still has a `## Finished` section (boards made before the archive), move its rows to the archive as in "Closing" step 2, then delete the section; this happens once.' \
+  'Search it, with Grep for the task id, only when the user names a task that is not on the board; never read it whole.' \
+  'and `orchestrator/tasks/<task-id>/` must not exist: a closed task keeps its folder after its row leaves the board.' \
+  'Only you write `orchestrator/board.md`, `orchestrator/board-archive.md` and the `brief.md` files.' \
+  'Bash(wc -l orchestrator/board-archive.md)'; do has "$O" "$h"; done
+for f in status check handoff; do lacks "$ROOT/skills/$f/SKILL.md" 'board-archive'; done
+lacks "$ROOT/skills/status/SKILL.md" 'Finished'
 # handoff: write touches one file only, resume touches none, and the file's sections come in a fixed order.
 HO="$ROOT/skills/handoff/SKILL.md"
 for h in 'name: handoff' 'If the mode is neither `write` nor `resume`' \
@@ -83,6 +94,19 @@ for h in 'name: handoff' 'If the mode is neither `write` nor `resume`' \
   'Resume mode is read-only: it writes no file, no board and no memory' \
   'Do "Check first", then make your first reply these three parts, in this order: (1) what changed since this file was written, (2) the user'"'"'s to-do list, (3) what is blocked by the user.' \
   'If it lists nothing, say there is no hand-over file'; do has "$HO" "$h"; done
+# resume runs "Check first" in a read-only subagent and keeps only its per-item summary.
+for h in 'The commands of "Check first" run in a subagent, so their output stays out of this session; only its summary comes back.' \
+  '3. Spawn one `general-purpose` agent for the file'"'"'s "Check first". Its prompt is this text and nothing else' \
+  '   - Write no file, no board and no memory. Post, merge, push, message, start or stop nothing.' \
+  '   - An item whose step would change something: do not do it; return it as the step to take.' \
+  '   - Read only what an item needs. Return no command output, no review or comment bodies, and no file contents.' \
+  '   <n>. Asked: <what the item asked, in one line>' \
+  '      Found: <what it showed, against the file'"'"'s state, in at most two lines>' \
+  '      Do: <the step the file names for that answer, or "nothing">' \
+  '   Begin the Do line with "NOW:" when the step should not wait for the user'"'"'s next message' \
+  'the steps marked `NOW:` first'; do has "$HO" "$h"; done
+has "$HO" 'Narrow means: it asks only for the fields the answer needs (for `gh`, `--json <fields>` with `--jq`, and no review or comment bodies unless the item is about them); its output is bounded to a few lines'
+has "$HO" 'a read of a channel or thread asks only for messages after this file'"'"'s time.'
 awk '/^   ## Standing rules$/ {a=NR} /^   ## Check first$/ {b=NR} /^   ## State per ticket$/ {c=NR} /^   ## The user'"'"'s to-do list$/ {d=NR}
   /^   ## Blocked by the user$/ {e=NR} /^   ## Waiting on others$/ {f=NR} /^   ## Where things are$/ {g=NR}
   END {exit !(a && a<b && b<c && c<d && d<e && e<f && f<g)}' "$HO" || fail "handoff: the hand-over file's sections are missing or out of order"
@@ -97,9 +121,10 @@ if command -v jq >/dev/null 2>&1; then
   W="$(mktemp -d)"
   mkdir -p "$W/h/orchestrator" "$W/bin"
   cp "$T/watch" "$W/h/orchestrator/watch"
-  awk '{print} /^## Live/ {print_rows=1} /^## Finished/ {done_rows=1}
-    print_rows && /^\|---/ {print "| t-1 | h | /x | s | running | 0 | worker | wait | 2026 | |"; print "| t-2 | h | /x | s | needs-user | 0 | user | answer | 2026 | |"; print_rows=0}
-    done_rows && /^\|---/ {print "| t-9 | h | /x | s | closed | 0 | worker | - | 2026 | |"; done_rows=0}' "$T/board.md" > "$W/h/orchestrator/board.md"
+  # The Finished table is the shape of a board made before the archive.
+  { awk '{print} /^## Live/ {print_rows=1}
+    print_rows && /^\|---/ {print "| t-1 | h | /x | s | running | 0 | worker | wait | 2026 | |"; print "| t-2 | h | /x | s | needs-user | 0 | user | answer | 2026 | |"; print_rows=0}' "$T/board.md"
+    printf '\n## Finished\n\n| task | waiting on |\n|---|---|\n| t-9 | worker |\n'; } > "$W/h/orchestrator/board.md"
   printf '#!/bin/sh\ncat "%s/agents.json"\n' "$W" > "$W/bin/claude"; chmod +x "$W/bin/claude"
   watch_for() { # watch_for <agents json>: prints what watch printed within 2 seconds
     echo "$1" > "$W/agents.json"

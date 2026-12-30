@@ -26,7 +26,7 @@ Left out, on purpose:
 | Role | What it is | Model | Writes |
 |---|---|---|---|
 | User | The person | — | `config.md`; answers questions; merges PRs |
-| Orchestrator | An interactive session started in the home repo | `fable` (user's choice at launch) | `board.md`, each task's `brief.md` |
+| Orchestrator | An interactive session started in the home repo | `fable` (user's choice at launch) | `board.md`, `board-archive.md`, each task's `brief.md` |
 | Worker | A background session started in a worktree of the target repo, one per task | From `config.md`, default `opus` | Its own `report.md`; code in its worktree |
 | Checker | A subagent of the orchestrator, one per check round, with no Edit or Write tools | From `config.md`, default `opus` | Returns a result; the orchestrator saves it as `check.md` |
 
@@ -39,7 +39,8 @@ Created by the setup skill (section 9). All Markdown, because every reader is a 
 ├── CLAUDE.md                     # setup appends the pointer block below
 └── orchestrator/
     ├── config.md                 # user-edited: repos, workers, catalogue
-    ├── board.md                  # orchestrator-only: one line per task
+    ├── board.md                  # orchestrator-only: one line per live task
+    ├── board-archive.md          # orchestrator-only: closed and dropped rows; nothing reads it by default
     ├── start                     # setup writes: launches the orchestrator
     ├── watch                     # setup writes: wakes it when a worker is blocked
     └── tasks/<task-id>/
@@ -55,7 +56,7 @@ Pointer block appended to `CLAUDE.md` (it is re-loaded after compaction and by e
 ```markdown
 ## Orchestrator
 Task state lives in `orchestrator/board.md`; settings in `orchestrator/config.md`.
-To manage tasks, run `/bondsmith:orchestrate`. Do not edit `board.md` in any other session.
+To manage tasks, run `/bondsmith:orchestrate`. Do not edit `board.md` or `board-archive.md` in any other session.
 ```
 
 ### 3.1 `config.md`
@@ -111,7 +112,7 @@ First line `format: 1`. One table row per task:
 | updated | Date and time of the last change to this row |
 | notes | A few words on an ordering or dependency with another task, e.g. `merge right after login-fix`; usually empty |
 
-Closed and dropped rows move to a `## Finished` table at the bottom, so the top table is only live work.
+The board holds only live work, so reading it at every start costs the same however many tasks have finished. Closed and dropped rows move to the end of `orchestrator/board-archive.md` (same columns; the orchestrator creates it with a header at the first close). Nothing reads the archive by default: `status`, `check`, `orchestrate` and `handoff` read `board.md` only, and the orchestrator searches the archive for a task id only when the user names a task that is not on the board. A new task id is refused while `orchestrator/tasks/<task-id>/` exists, since a closed task keeps its folder. A board made before the archive has a `## Finished` table under Live; the orchestrator moves its rows to the archive at its next start, once, and deletes the section, so such a board keeps `format: 1`.
 
 ### 3.3 `brief.md`
 
@@ -267,7 +268,7 @@ Rules in the `orchestrate` skill:
 
 Starting a new orchestrator (any time; nothing is handed over from the old one):
 
-1. Read `config.md` and `board.md`.
+1. Read `config.md` and `board.md`; move the rows of an old `## Finished` table to the archive (section 3.2).
 2. `claude agents --json`: match live sessions to board rows by name.
 3. For a row whose session is gone and whose state is `running`: `cd <worktree> && command claude --resume <session id> --bg "<what to do next>"; cd <home>`.
 4. Run the every-turn rules: process reports newer than their rows, flag blocked workers, check `validated` rows for merged PRs.
@@ -284,7 +285,7 @@ exec claude --model <orchestrator model> --name <orchestrator name> --autocompac
 
 - `--autocompact` is its own flag, so compaction at 200k works alongside any `--settings`.
 - The allow rules cover the orchestrator's own commands: `command claude --bg *`, `--resume *`, `agents *`, `stop *`, `logs *`; `gh pr view *`; `sh <home>/orchestrator/watch`; `Skill(bondsmith:check)`, since a skill with `allowed-tools` needs approval when the model, not the user, invokes it; and per repo `git -C <repo> remote`, `fetch *`, `worktree *`, with the repo's exact absolute path. A rule like `git -C * fetch *` would also match inserted options such as `-c`, which run arbitrary commands. The checker's commands are not covered and prompt.
-- `--permission-mode acceptEdits` lets the orchestrator write the board and briefs without asking; it could also edit repo files, which the skill forbids and nothing enforces.
+- `--permission-mode acceptEdits` lets the orchestrator write the board, its archive and the briefs without asking; it could also edit repo files, which the skill forbids and nothing enforces.
 - The script calls `claude` directly, so a user's shell function or alias does not apply; what it would add belongs in `extra settings`, which the orchestrator gets as well as the workers.
 - Writing the repos into `permissions.additionalDirectories` instead was rejected: `.claude/settings.json` is a protected file, so it cannot be written or tested from a `claude -p` session.
 
@@ -298,7 +299,7 @@ bondsmith/
 │   ├── orchestrate/SKILL.md    # sections 5, 7 and 8
 │   ├── check/SKILL.md          # runs one check round by hand: /bondsmith:check <task-id>
 │   ├── status/SKILL.md         # read-only: board, live session states, report ages
-│   └── handoff/SKILL.md        # write: prompts/resume-<date>.md; resume: read the newest, check, reply
+│   └── handoff/SKILL.md        # write: prompts/resume-<date>.md; resume: read the newest, run its checks in a subagent, reply
 ├── agents/checker.md           # section 7; no Edit or Write tools
 ├── templates/{config,board,brief}.md, templates/start, templates/watch
 ├── tests/                      # shell tests; all but static.sh drive real sessions

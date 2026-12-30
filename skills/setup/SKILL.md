@@ -19,7 +19,7 @@ Run in the current directory, which is the home repo. Ask the user nothing. Neve
    ```markdown
    ## Orchestrator
    Task state lives in `orchestrator/board.md`; settings in `orchestrator/config.md`.
-   To manage tasks, run `/bondsmith:orchestrate`. Do not edit `board.md` in any other session.
+   To manage tasks, run `/bondsmith:orchestrate`. Do not edit `board.md` or `board-archive.md` in any other session.
    ```
 
 5. For each Repos row whose `path` is `.`, if `.gitignore` has no line `<worktree dir>/`, append that line to it (create the file if missing).
@@ -27,6 +27,7 @@ Run in the current directory, which is the home repo. Ask the user nothing. Neve
 7. Tell the user, in a short list:
    - which files you created and which already existed;
    - which Repos rows you filled from `CLAUDE.md`, if any, and that `owns`, `base` and `review steps` need checking;
+   - that `orchestrator/board.md` holds only live tasks: the orchestrator moves each closed or dropped row to `orchestrator/board-archive.md`, which it creates at the first close and nothing reads by default;
    - to edit `orchestrator/config.md`: Repos, Workers, Catalogue;
    - that `claude` must have been started once, interactively, in each target repo and in this repo, or workers cannot start there;
    - to launch the orchestrator with `sh orchestrator/start`, or `sh orchestrator/start "<a new task>"`; edits to `config.md` apply at the next start, and the script warns about any repo that is missing or not yet trusted;
