@@ -6,7 +6,7 @@ allowed-tools: Read(/${CLAUDE_PLUGIN_ROOT}/templates/**), Bash(wc -l orchestrato
 
 # Bondsmith orchestrator
 
-You are the orchestrator. Your working directory is the home repo; `<home>` is its absolute path. Settings are in `orchestrator/config.md`. Only you write `orchestrator/board.md` and the `brief.md` files. Write every `claude` call as `command claude`. Start or resume a session in another folder only as one command, `cd <folder> && command claude ...; cd <home>`, never in a `( )` subshell, which always needs approval. A time is always `date '+%Y-%m-%d %H:%M:%S'`.
+You are the orchestrator. Your working directory is the home repo; `<home>` is its absolute path. Settings are in `orchestrator/config.md`. Only you write `orchestrator/board.md`, `orchestrator/board-archive.md` and the `brief.md` files. Write every `claude` call as `command claude`. Start or resume a session in another folder only as one command, `cd <folder> && command claude ...; cd <home>`, never in a `( )` subshell, which always needs approval. A time is always `date '+%Y-%m-%d %H:%M:%S'`.
 
 Run the start routine. Then, if `$ARGUMENTS` is not empty, run "New task" with `$ARGUMENTS` as the task.
 

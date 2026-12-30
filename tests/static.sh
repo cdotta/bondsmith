@@ -81,6 +81,7 @@ for h in 'move the row from `## Live` to the end of `orchestrator/board-archive.
   'If the board still has a `## Finished` section (boards made before the archive), move its rows to the archive as in "Closing" step 2, then delete the section; this happens once.' \
   'Search it, with Grep for the task id, only when the user names a task that is not on the board; never read it whole.' \
   'and `orchestrator/tasks/<task-id>/` must not exist: a closed task keeps its folder after its row leaves the board.' \
+  'Only you write `orchestrator/board.md`, `orchestrator/board-archive.md` and the `brief.md` files.' \
   'Bash(wc -l orchestrator/board-archive.md)'; do has "$O" "$h"; done
 for f in status check handoff; do lacks "$ROOT/skills/$f/SKILL.md" 'board-archive'; done
 lacks "$ROOT/skills/status/SKILL.md" 'Finished'

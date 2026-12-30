@@ -26,7 +26,7 @@ Left out, on purpose:
 | Role | What it is | Model | Writes |
 |---|---|---|---|
 | User | The person | — | `config.md`; answers questions; merges PRs |
-| Orchestrator | An interactive session started in the home repo | `fable` (user's choice at launch) | `board.md`, each task's `brief.md` |
+| Orchestrator | An interactive session started in the home repo | `fable` (user's choice at launch) | `board.md`, `board-archive.md`, each task's `brief.md` |
 | Worker | A background session started in a worktree of the target repo, one per task | From `config.md`, default `opus` | Its own `report.md`; code in its worktree |
 | Checker | A subagent of the orchestrator, one per check round, with no Edit or Write tools | From `config.md`, default `opus` | Returns a result; the orchestrator saves it as `check.md` |
 
@@ -56,7 +56,7 @@ Pointer block appended to `CLAUDE.md` (it is re-loaded after compaction and by e
 ```markdown
 ## Orchestrator
 Task state lives in `orchestrator/board.md`; settings in `orchestrator/config.md`.
-To manage tasks, run `/bondsmith:orchestrate`. Do not edit `board.md` in any other session.
+To manage tasks, run `/bondsmith:orchestrate`. Do not edit `board.md` or `board-archive.md` in any other session.
 ```
 
 ### 3.1 `config.md`
@@ -285,7 +285,7 @@ exec claude --model <orchestrator model> --name <orchestrator name> --autocompac
 
 - `--autocompact` is its own flag, so compaction at 200k works alongside any `--settings`.
 - The allow rules cover the orchestrator's own commands: `command claude --bg *`, `--resume *`, `agents *`, `stop *`, `logs *`; `gh pr view *`; `sh <home>/orchestrator/watch`; `Skill(bondsmith:check)`, since a skill with `allowed-tools` needs approval when the model, not the user, invokes it; and per repo `git -C <repo> remote`, `fetch *`, `worktree *`, with the repo's exact absolute path. A rule like `git -C * fetch *` would also match inserted options such as `-c`, which run arbitrary commands. The checker's commands are not covered and prompt.
-- `--permission-mode acceptEdits` lets the orchestrator write the board and briefs without asking; it could also edit repo files, which the skill forbids and nothing enforces.
+- `--permission-mode acceptEdits` lets the orchestrator write the board, its archive and the briefs without asking; it could also edit repo files, which the skill forbids and nothing enforces.
 - The script calls `claude` directly, so a user's shell function or alias does not apply; what it would add belongs in `extra settings`, which the orchestrator gets as well as the workers.
 - Writing the repos into `permissions.additionalDirectories` instead was rejected: `.claude/settings.json` is a protected file, so it cannot be written or tested from a `claude -p` session.
 

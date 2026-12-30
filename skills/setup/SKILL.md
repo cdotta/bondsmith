@@ -19,7 +19,7 @@ Run in the current directory, which is the home repo. Ask the user nothing. Neve
    ```markdown
    ## Orchestrator
    Task state lives in `orchestrator/board.md`; settings in `orchestrator/config.md`.
-   To manage tasks, run `/bondsmith:orchestrate`. Do not edit `board.md` in any other session.
+   To manage tasks, run `/bondsmith:orchestrate`. Do not edit `board.md` or `board-archive.md` in any other session.
    ```
 
 5. For each Repos row whose `path` is `.`, if `.gitignore` has no line `<worktree dir>/`, append that line to it (create the file if missing).
