@@ -77,7 +77,7 @@ has "$T/brief.md" 'the branch, the head commit, what is'
 # Closed rows leave the board for an archive nothing reads by default; an old Finished table moves there once.
 for h in 'move the row from `## Live` to the end of `orchestrator/board-archive.md`, unchanged. If the archive does not exist, write it first with this header and nothing else:' \
   '   | task | repo | worktree | session | state | round | waiting on | next | updated | notes |' \
-  'The archive only grows, so never read it whole: to append, run `wc -l orchestrator/board-archive.md`, Read only its last line' \
+  'The archive only grows, so never read it whole: to append, run `wc -l orchestrator/board-archive.md`, Read the archive from that line on' \
   'If the board still has a `## Finished` section (boards made before the archive), move its rows to the archive as in "Closing" step 2, then delete the section; this happens once.' \
   'Search it, with Grep for the task id, only when the user names a task that is not on the board; never read it whole.' \
   'and `orchestrator/tasks/<task-id>/` must not exist: a closed task keeps its folder after its row leaves the board.' \

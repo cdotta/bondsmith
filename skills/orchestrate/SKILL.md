@@ -113,7 +113,7 @@ A task that goes on past validation or past the check round limit continues in a
    |---|---|---|---|---|---|---|---|---|---|
    ```
 
-   The archive only grows, so never read it whole: to append, run `wc -l orchestrator/board-archive.md`, Read only its last line (that count as `offset`), and add the rows after that line with Edit.
+   The archive only grows, so never read it whole: to append, run `wc -l orchestrator/board-archive.md`, Read the archive from that line on (that count as `offset`; one line, or two when the file has no final newline), and add the rows after the last line you read with Edit.
 3. Ask the user once, for all tasks closed or dropped this turn, whether to stop their sessions (`command claude stop <id>`, with the short `id` that `command claude agents --json` lists for the task's name; `stop` takes neither the name nor the full session id) and remove their worktrees (`git -C <repo> worktree remove <worktree>`). List them by task id. Do neither without a yes.
 
 ## The archive
