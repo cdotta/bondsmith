@@ -104,6 +104,8 @@ for h in 'The commands of "Check first" run in a subagent, so their output stays
   '      Do: <the step the file names for that answer, or "nothing">' \
   '   Begin the Do line with "NOW:" when the step should not wait for the user'"'"'s next message' \
   'the steps marked `NOW:` first'; do has "$HO" "$h"; done
+has "$HO" 'Narrow means: it asks only for the fields the answer needs (for `gh`, `--json <fields>` with `--jq`, and no review or comment bodies unless the item is about them); its output is bounded to a few lines'
+has "$HO" 'a read of a channel or thread asks only for messages after this file'"'"'s time.'
 awk '/^   ## Standing rules$/ {a=NR} /^   ## Check first$/ {b=NR} /^   ## State per ticket$/ {c=NR} /^   ## The user'"'"'s to-do list$/ {d=NR}
   /^   ## Blocked by the user$/ {e=NR} /^   ## Waiting on others$/ {f=NR} /^   ## Where things are$/ {g=NR}
   END {exit !(a && a<b && b<c && c<d && d<e && e<f && f<g)}' "$HO" || fail "handoff: the hand-over file's sections are missing or out of order"

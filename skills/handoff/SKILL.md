@@ -42,7 +42,7 @@ Write mode writes one file, the new hand-over file, and nothing else. It saves, 
 
    Leave out the "replaces" sentence when there was no earlier file. What each section holds:
    - **Standing rules:** each rule the user set for this work that still holds, from the conversation, memory and the earlier file, one line each, with its reason when the reason is what makes it hold.
-   - **Check first:** numbered. Each item is one command or one file to read whose answer may have moved since now (the board, each open PR, a run, a reply awaited), and what to do for each answer you can foresee.
+   - **Check first:** numbered. Each item is one narrow command or one file to read whose answer may have moved since now (the board, each open PR, a run, a reply awaited), and what to do for each answer you can foresee. Narrow means: it asks only for the fields the answer needs (for `gh`, `--json <fields>` with `--jq`, and no review or comment bodies unless the item is about them); its output is bounded to a few lines (a `--limit`, `head -n 20`); and a read of a channel or thread asks only for messages after this file's time.
    - **State per ticket:** one `### <ticket or task id> (<what it is, in a few words>)` per ticket or Live task: what is merged, what is open with its head commit and checks, what the user decided and when, and what is still open and with whom.
    - **The user's to-do list:** numbered, most urgent first; each item says what it unblocks.
    - **Blocked by the user:** numbered; each item is a decision or a yes the user owes, with the options and your pick.
